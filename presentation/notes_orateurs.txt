@@ -1,0 +1,53 @@
+Diapositive 1 : Fayez Zouari
+Bonjour à toutes et à tous. Je suis Fayez Zouari, et je présente ce travail avec Ayoub Hechmi et Ichraf Besbes. Notre sujet : la commande floue et la supervision d’un malaxeur dans une ligne d’extraction d’huile d’olive. L’objectif est simple à dire : garder la pâte d’olive à 27 °C pendant tout le malaxage, quel que soit le lot.
+
+Diapositive 2 : Fayez Zouari
+Voici notre plan. Je commence par le système et le besoin, puis le plan de conception et la structure du régulateur. Ayoub détaillera ensuite le régulateur flou, son réglage et les résultats de simulation. Ichraf terminera avec le capteur logiciel, l’implémentation, la supervision, puis les limites et la conclusion.
+
+Diapositive 3 : Fayez Zouari
+Dans une huilerie, les olives sont lavées, broyées, puis malaxées avant la centrifugation. Le malaxage est l’étape clé : c’est là que les gouttelettes d’huile se regroupent. Si la pâte est trop froide, le rendement chute. Si elle est trop chaude, on perd les arômes et les polyphénols. Et pour garder la mention « extraction à froid », il ne faut pas dépasser 27 °C. La difficulté, c’est que chaque lot d’olives réagit différemment.
+
+Diapositive 4 : Fayez Zouari
+Nous avons deux commandes : l’ouverture de la vanne d’eau chaude et la vitesse des pales. Nous mesurons la température de la pâte, le couple moteur et la température de l’eau. Le rendement, lui, ne se mesure pas en ligne : nous l’estimons avec un capteur logiciel. Pour le modèle, nous avons pris un premier ordre avec retard : un gain de 0,3 °C par pour cent d’ouverture, une constante de temps de 8 minutes et un retard de 1 minute. Je précise que ces valeurs sont des hypothèses, et que la simulation les fait varier d’un lot à l’autre.
+
+Diapositive 5 : Fayez Zouari
+Nous avons travaillé en huit étapes. On part du cahier des charges, on construit le modèle du procédé, puis le régulateur flou. On le règle sur 24 lots, et on le valide sur 200 autres lots qu’il n’a jamais vus, en le comparant à un régulateur PI classique. Viennent ensuite le capteur logiciel, l’écran de supervision et le bloc pour l’automate. Tout tient dans un seul simulateur Python.
+
+Diapositive 6 : Fayez Zouari
+Voici la boucle de régulation. On compare la consigne de 27 °C à la température mesurée par la sonde Pt100. Le régulateur flou reçoit l’erreur et sa variation. Il ne calcule pas directement l’ouverture de la vanne, mais sa vitesse : un intégrateur donne ensuite l’ouverture, ce qui annule l’erreur statique, comme dans un PI. Le capteur logiciel, à droite, est hors de la boucle : il sert seulement à estimer le rendement. Je passe maintenant la parole à Ayoub, qui va détailler le régulateur.
+
+Diapositive 7 : Ayoub Hechmi
+Merci Fayez. Je suis Ayoub Hechmi. Chaque entrée du régulateur est décrite par trois ensembles flous : négatif, zéro et positif. À gauche, l’erreur, avec des cassures à plus ou moins 6 °C. Au centre, la variation de l’erreur. Remarquez qu’elle n’est pas symétrique : le régulateur réagit plus fort quand la pâte chauffe que quand elle refroidit. À droite, la surface de commande résume tout : en orange le régulateur ouvre la vanne, en bleu il la ferme.
+
+Diapositive 8 : Ayoub Hechmi
+Le régulateur repose sur neuf règles, que l’on lit dans ce tableau. Par exemple : si la pâte est trop chaude et qu’elle chauffe encore, on ferme la vanne. Si elle est trop froide et qu’elle refroidit, on ouvre. Sur la diagonale, les deux tendances se compensent, donc on maintient. Ce sont des règles de bon sens, celles qu’appliquerait un opérateur expérimenté.
+
+Diapositive 9 : Ayoub Hechmi
+Pour régler le régulateur, nous n’avons pas procédé à la main. Une recherche par grille a testé chaque combinaison de paramètres sur 24 lots différents, avec une forte pénalité dès que la température dépasse 28 °C. Je dois signaler un écart avec notre rapport : nous avions prévu des cassures à plus ou moins 2 °C. En simulation, ce réglage faisait osciller la boucle à cause du retard. Nous avons donc élargi les ensembles à plus ou moins 6 °C et ralenti la vanne.
+
+Diapositive 10 : Ayoub Hechmi
+Voici le résultat sur le lot nominal. La température entre dans la bande de plus ou moins 1 °C en 9,8 minutes, et ne dépasse jamais 27,05 °C. À 18 minutes, nous ajoutons de la pâte froide : le régulateur revient dans la bande en 3,4 minutes. À 30 minutes, l’ambiance se refroidit : la température reste dans la bande. Le cahier des charges est donc respecté sur ce lot.
+
+Diapositive 11 : Ayoub Hechmi
+Maintenant, nous gardons le même réglage et nous changeons de lot. À gauche le lot nominal, au centre un lot vif, à droite un lot lent. Le régulateur PI, en orange, est plus rapide sur le lot nominal. Mais sur le lot vif, il oscille et monte à 30,5 °C : la qualité de l’huile est perdue. Le régulateur flou, en bleu, reste sous 28 °C dans les trois cas.
+
+Diapositive 12 : Ayoub Hechmi
+Pour aller plus loin, nous avons simulé 200 lots tirés au hasard, qui n’ont pas servi au réglage. Avec le régulateur flou, aucun lot ne dépasse 28 °C. Avec le PI, 14,5 % des lots dépassent ce seuil. Il faut être honnête sur le prix à payer : le flou est plus lent. Son temps de réponse médian est de 9,9 minutes, contre 5,7 pour le PI, et seulement un lot sur deux passe sous les 10 minutes. Je laisse la parole à Ichraf pour la suite.
+
+Diapositive 13 : Ichraf Besbes
+Merci Ayoub. Je suis Ichraf Besbes. Le rendement en huile ne se mesure pas pendant le malaxage. Nous l’estimons donc avec un petit réseau de neurones, à partir de la température, du couple moteur et du temps. Sur 50 lots de test, l’erreur moyenne est de 0,54 point. Le réseau propose aussi une durée de malaxage : 39 minutes pour le lot nominal. Une réserve importante : ces données viennent d’un modèle que nous avons construit pour la simulation. Ce score ne garantit rien sur une vraie huilerie.
+
+Diapositive 14 : Ichraf Besbes
+Reprenons le cahier des charges point par point. La précision, le dépassement et le rejet des perturbations sont atteints. La rapidité n’est atteinte qu’en partie : 9,8 minutes sur le lot nominal, mais un lot sur deux seulement sous les 10 minutes. L’erreur statique est presque nulle. Enfin, la vanne est en moyenne moins ouverte qu’avec le PI, ce qui laisse espérer une économie d’énergie d’environ 7 %.
+
+Diapositive 15 : Ichraf Besbes
+Pour l’implémentation, nous visons un automate Siemens S7-1200. Le régulateur est écrit dans un bloc fonctionnel en langage SCL, appelé toutes les 5 secondes. La supervision WinCC communique avec l’automate en OPC UA. Le simulateur Python sert à régler les paramètres avant de les charger. Je précise l’état réel du travail : le bloc SCL est écrit mais pas encore compilé dans TIA Portal, et le projet WinCC reste à construire.
+
+Diapositive 16 : Ichraf Besbes
+Voici l’écran de supervision que nous avons simulé. On y trouve le synoptique de la cuve, les valeurs en direct, les courbes, les alarmes et le journal des événements. L’image est prise à 19 minutes, juste après l’ajout de pâte froide : l’alarme de température basse est active et le régulateur ouvre la vanne. Je vous montre maintenant la vidéo de démonstration, qui dure 40 secondes.
+
+Diapositive 17 : Ichraf Besbes
+Ce travail a des limites, et nous préférons les dire clairement. Tout est simulé : nous n’avons aucune mesure réelle. Le modèle et le capteur logiciel reposent sur des hypothèses. Pour la suite, il faudrait identifier le modèle sur un vrai malaxeur, accélérer la montée en température, tester le bloc sur PLCSIM, construire le projet WinCC et entraîner le réseau sur des lots réels.
+
+Diapositive 18 : Ichraf Besbes
+Pour conclure : avec seulement neuf règles floues, nous tenons la pâte à 27 °C sans jamais dépasser 28 °C sur 200 lots simulés, là où un PI classique dépasse sur 14,5 % des lots. Le prix à payer est une montée plus lente. Tout cela reste à confirmer sur une installation réelle. Merci de votre attention. Nous sommes à votre disposition pour vos questions.

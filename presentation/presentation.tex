@@ -1,0 +1,405 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,babel}
+\graphicspath{{../figures/}}
+
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{\hfill\usebeamerfont{footline}\insertframenumber\,/\,\inserttotalframenumber\hspace{4mm}\vspace{2mm}}
+\setbeamercolor{structure}{fg=black}
+\setbeamercolor{frametitle}{fg=black}
+\setbeamerfont{frametitle}{series=\bfseries,size=\large}
+\setbeamertemplate{itemize items}[circle]
+\setbeamersize{text margin left=8mm,text margin right=8mm}
+
+\newcommand{\degC}{\ensuremath{\,^{\circ}\mathrm{C}}}
+\tikzset{>={Stealth[length=2mm]},
+  blk/.style={draw,minimum height=8mm,font=\footnotesize,align=center,inner xsep=4pt},
+  cle/.style={blk,line width=1pt,fill=black!8}}
+
+\title{Commande floue et supervision d'un malaxeur\\dans une ligne continue d'extraction d'huile d'olive}
+\subtitle{Conception, simulation et implémentation}
+\author{Groupe : \makebox[2.6cm]{\dotfill}, \makebox[2.6cm]{\dotfill}, \makebox[2.6cm]{\dotfill}}
+\institute{TP Conduite et Supervision Industrielle et Soft Computing -- IIA5}
+\date{2026-2027}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+\begin{frame}{Plan}
+\begin{enumerate}
+  \item Le système et le besoin
+  \item Plan de conception
+  \item Régulateur flou et réglage
+  \item Résultats de simulation
+  \item Capteur logiciel neuronal
+  \item Implémentation et supervision
+  \item Limites et suite du travail
+\end{enumerate}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Le malaxage décide du rendement et de la qualité}
+\centering
+\begin{tikzpicture}[node distance=5mm]
+  \node[blk] (a) {Réception\\et lavage};
+  \node[blk,right=of a] (b) {Broyage};
+  \node[cle,right=of b] (c) {\textbf{Malaxage}\\27\degC, 30--45 min};
+  \node[blk,right=of c] (d) {Décanteur\\centrifuge};
+  \node[blk,right=of d] (e) {Séparateur\\vertical};
+  \node[blk,right=of e] (f) {Huile\\d'olive};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f}{\draw[->] (\x) -- (\y);}
+\end{tikzpicture}
+
+\bigskip
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Le procédé}
+\begin{itemize}
+  \item cuve à double enveloppe chauffée à l'eau chaude ;
+  \item pales lentes, 15 à 20 tr/min ;
+  \item 30 à 45 minutes par lot.
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Le problème}
+\begin{itemize}
+  \item trop froid : rendement faible ;
+  \item trop chaud : arômes et polyphénols perdus ;
+  \item \og extraction à froid \fg{} : 27\degC{} au maximum ;
+  \item chaque lot d'olives réagit différemment.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Entrées, sorties et modèle}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Type & Grandeur & Organe \\
+\midrule
+Commande & Ouverture de vanne $u$ (\%) & vanne modulante \\
+         & Vitesse des pales & variateur \\
+\midrule
+Mesure   & Température de pâte $T_p$ & Pt100 \\
+         & Couple moteur $C_m$ & variateur \\
+         & Température d'eau & Pt100 \\
+\midrule
+Estimée  & Rendement $\hat\eta$ (\%) & capteur logiciel \\
+\bottomrule
+\end{tabular}
+
+\medskip
+Perturbations : température initiale, variété et maturité des olives, ambiance.
+\end{column}
+\begin{column}{0.42\textwidth}
+\textbf{Modèle vanne $\rightarrow$ température}
+\[
+G(s)=\frac{K\,e^{-Ls}}{1+\tau s}
+\]
+\small
+\begin{tabular}{@{}ll@{}}
+$K$ & 0,3\degC/\% \\
+$\tau$ & 8 min \\
+$L$ & 1 min \\
+\end{tabular}
+
+\medskip
+Ces valeurs sont des hypothèses. D'un lot à l'autre, la simulation fait varier $K$ de 0,2 à 0,4,
+$\tau$ de 6 à 11 min et $L$ de 45 à 90 s.
+\end{column}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Plan de conception}
+\centering
+\begin{tikzpicture}[node distance=4mm and 5mm]
+  \node[blk,text width=22mm] (a) {Cahier\\des charges};
+  \node[blk,text width=22mm,right=of a] (b) {Modèle\\du procédé};
+  \node[cle,text width=22mm,right=of b] (c) {Régulateur flou\\9 règles};
+  \node[blk,text width=22mm,right=of c] (d) {Réglage\\sur 24 lots};
+  \node[blk,text width=22mm,below=9mm of d] (e) {Validation\\200 lots, PI};
+  \node[blk,text width=22mm,left=of e] (f) {Capteur logiciel\\neuronal};
+  \node[blk,text width=22mm,left=of f] (g) {Supervision\\animée};
+  \node[blk,text width=22mm,left=of g] (h) {Bloc automate\\SCL};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g,g/h}{\draw[->] (\x) -- (\y);}
+\end{tikzpicture}
+
+\bigskip
+\raggedright
+\begin{itemize}
+  \item Tout le projet tient dans un simulateur Python : le même fichier contient le modèle,
+        les régulateurs et le capteur logiciel.
+  \item Le réglage et la validation utilisent des lots différents, pour ne pas juger le
+        régulateur sur les cas qui ont servi à le régler.
+  \item Un régulateur PI classique sert de point de comparaison.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Structure du régulateur flou}
+\centering
+\begin{tikzpicture}[node distance=5mm]
+  \node[font=\footnotesize] (ref) {$T_c=27\degC$};
+  \node[draw,circle,inner sep=1pt,right=of ref,font=\footnotesize] (sum) {$\Sigma$};
+  \node[cle,right=of sum] (fz) {Régulateur flou\\(9 règles)};
+  \node[blk,right=of fz] (int) {$\displaystyle\int$};
+  \node[blk,right=of int] (v) {Vanne\\eau chaude};
+  \node[blk,right=of v] (m) {Malaxeur\\double enveloppe};
+  \coordinate[right=7mm of m] (br);
+  \node[right=4mm of br,font=\footnotesize] (out) {$T_p$};
+  \node[blk,below=5mm of int] (pt) {Sonde Pt100};
+  \node[blk,above=5mm of m] (rn) {Réseau de neurones\\(capteur logiciel)};
+  \node[right=5mm of rn,font=\footnotesize,align=left] (eta) {$\hat\eta$, durée\\conseillée};
+  \draw[->] (ref) -- (sum) node[pos=0.85,above,font=\scriptsize]{$+$};
+  \draw[->] (sum) -- node[above,font=\scriptsize]{$e$} (fz);
+  \draw[->] (fz) -- node[above,font=\scriptsize]{$\Delta u$} (int);
+  \draw[->] (int) -- node[above,font=\scriptsize]{$u$} (v);
+  \draw[->] (v) -- (m);
+  \draw[->] (m) -- (out);
+  \fill (br) circle (1pt);
+  \draw[->] (br) |- (pt);
+  \draw[->] (pt) -| (sum) node[pos=0.93,left,font=\scriptsize]{$-$};
+  \draw[->] (m) -- node[right,font=\scriptsize]{$T_p$, $C_m$, $t$} (rn);
+  \draw[->] (rn) -- (eta);
+  \node[below=5mm of m,font=\scriptsize] (p) {perturbations};
+  \draw[->] (p) -- (m);
+\end{tikzpicture}
+
+\medskip
+\raggedright
+\begin{itemize}
+  \item Entrées : erreur $e=T_c-T_p$ et sa variation $\Delta e$, filtrée sur 15 s.
+  \item Sortie : vitesse de la vanne, intégrée toutes les 5 s et bornée entre 0 et 100\,\%.
+  \item Mamdani : inférence max--min, défuzzification par centre de gravité.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Fonctions d'appartenance et règles}
+\centering
+\includegraphics[width=0.92\textwidth]{regulateur_flou.pdf}
+
+\smallskip
+\begin{columns}[c]
+\begin{column}{0.33\textwidth}
+\centering\small
+\begin{tabular}{@{}c|ccc@{}}
+\toprule
+$e\ \backslash\ \Delta e$ & N & Z & P \\
+\midrule
+N & F & F & M \\
+Z & F & M & O \\
+P & M & O & O \\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.62\textwidth}
+\small
+F : fermer, M : maintenir, O : ouvrir. Une erreur négative signifie une pâte trop chaude.
+
+\smallskip
+La variation $\Delta e$ est asymétrique : la cassure est à $-1{,}5\degC$/min quand la pâte chauffe
+et à $+2{,}2\degC$/min quand elle refroidit. Le régulateur freine donc plus tôt qu'il n'accélère.
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Réglage par simulation}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\textbf{Méthode}
+\begin{itemize}
+  \item recherche par grille sur cinq paramètres ;
+  \item chaque réglage est simulé sur 24 lots : 20 aléatoires et 4 choisis (nominal, vif, lent,
+        vif et chaud) ;
+  \item critère : temps de réponse, rejet de perturbation, et forte pénalité au-dessus de 28\degC.
+\end{itemize}
+\end{column}
+\begin{column}{0.46\textwidth}
+\textbf{Réglage retenu}
+
+\smallskip\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Cassures de $e$ & $\pm 6\degC$ \\
+Cassures de $\Delta e$ & $-1{,}5$ et $+2{,}2\degC$/min \\
+Vitesse maximale de vanne & 16\,\%/min \\
+Période d'échantillonnage & 5 s \\
+Filtre de la dérivée & 15 s \\
+\bottomrule
+\end{tabular}
+\end{column}
+\end{columns}
+
+\bigskip
+\textbf{Écart avec le cahier des charges.} Le rapport prévoyait des cassures à $\pm 2\degC$. Avec
+ces valeurs, aucun réglage essayé ne tenait à la fois les 10 minutes et le seuil de 28\degC{} : le
+retard fait osciller la boucle. La simulation a conduit à élargir les ensembles et à ralentir la vanne.
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Lot nominal : la consigne est tenue malgré deux perturbations}
+\begin{columns}[c]
+\begin{column}{0.64\textwidth}
+\includegraphics[width=\textwidth]{reponse_nominale.pdf}
+\end{column}
+\begin{column}{0.33\textwidth}
+\small
+\begin{itemize}
+  \item bande $\pm 1\degC$ atteinte en \textbf{9,8 min} ;
+  \item maximum de \textbf{27,05\degC} ;
+  \item pâte froide ajoutée à 18 min : retour dans la bande en \textbf{3,4 min} ;
+  \item ambiance refroidie à 30 min : la température reste dans la bande ;
+  \item rendement final simulé : 17,4\,\%.
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Trois lots, un seul réglage : le PI dépasse 28\degC{} sur le lot vif}
+\centering
+\includegraphics[width=0.98\textwidth]{comparaison_lots.pdf}
+
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Temps de réponse (min)} & \multicolumn{2}{c}{Température maximale (\degC)} \\
+Lot & Flou & PI & Flou & PI \\
+\midrule
+Nominal & 9,8 & 4,1 & 27,05 & 27,45 \\
+Vif     & 13,5 & 15,6 & 27,40 & \textbf{30,52} \\
+Lent    & 12,3 & 9,0 & 27,68 & 27,47 \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{200 lots aléatoires : le flou ne dépasse jamais 28\degC, mais il est plus lent}
+\centering
+\includegraphics[width=0.88\textwidth]{robustesse.pdf}
+
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Sur 200 lots non utilisés pour le réglage & Flou & PI (SIMC) \\
+\midrule
+Lots dépassant 28\degC & \textbf{0\,\%} & 14,5\,\% \\
+Pire température maximale & 27,86\degC & 30,34\degC \\
+Temps de réponse médian & 9,9 min & \textbf{5,7 min} \\
+Lots sous 10 min & 51,5\,\% & 86,5\,\% \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Capteur logiciel : estimer le rendement sans le mesurer}
+\centering
+\includegraphics[width=0.9\textwidth]{capteur_logiciel.pdf}
+
+\raggedright\small
+\begin{itemize}
+  \item Perceptron à une couche cachée de 10 neurones ; entrées : température moyenne, couple
+        relatif, temps, couple initial.
+  \item Entraîné sur 150 lots simulés, testé sur 50 autres : $R^2 = 0{,}988$, erreur de 0,54 point.
+  \item Durée conseillée pour le lot nominal : 39 min (gain estimé inférieur à 0,1 point par minute).
+  \item \textbf{Réserve :} les données viennent d'un modèle de rendement inventé pour la
+        simulation. Ce score ne dit rien de la précision sur une vraie huilerie.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Performances visées et obtenues}
+\centering\footnotesize
+\begin{tabular}{@{}llll@{}}
+\toprule
+Critère & Visé & Obtenu en simulation & Verdict \\
+\midrule
+Précision & 27\degC{} $\pm$ 1\degC & tenue hors perturbation & atteint \\
+Dépassement & $T_p \le 28\degC$ & 27,05\degC{} nominal ; 27,86\degC{} au pire sur 200 lots & atteint \\
+Rapidité & $<$ 10 min & 9,8 min nominal ; 51,5\,\% des lots aléatoires & partiel \\
+Erreur statique & nulle & écart de 0,12\degC{} avant la première perturbation & presque \\
+Robustesse & retour en $<$ 5 min & 3,4 min après l'ajout de pâte froide & atteint \\
+Économie & à quantifier & ouverture moyenne de 35,7\,\% contre 38,4\,\% pour le PI & $-7\,\%$ \\
+\bottomrule
+\end{tabular}
+
+\bigskip
+\raggedright\normalsize
+Le compromis est clair : le régulateur flou protège la qualité sur tous les lots, au prix d'une
+montée en température plus lente que celle du PI.
+\end{frame}
+
+% ---------------------------------------------------------------
+\begin{frame}{Implémentation}
+\centering
+\begin{tikzpicture}[node distance=6mm and 11mm]
+  \node[cle,text width=38mm] (plc) {\textbf{Automate S7-1200}\\FB\_RegulateurFlou (SCL)\\appelé toutes les 5 s};
+  \node[blk,text width=30mm,left=of plc] (cap) {Capteurs\\Pt100, couple, niveau};
+  \node[blk,text width=30mm,right=of plc] (act) {Actionneurs\\vanne, variateur};
+  \node[blk,text width=38mm,above=of plc] (sup) {\textbf{Supervision WinCC}\\synoptique, courbes,\\alarmes, journal};
+  \node[blk,text width=38mm,below=of plc] (sim) {\textbf{Simulateur Python}\\même algorithme,\\réglage et validation};
+  \draw[<->] (sup) -- node[right,font=\scriptsize]{OPC UA} (plc);
+  \draw[->] (cap) -- (plc);
+  \draw[->] (plc) -- (act);
+  \draw[<->,dashed] (plc) -- node[right,font=\scriptsize]{paramètres de réglage} (sim);
+\end{tikzpicture}
+
+\medskip
+\raggedright\small
+\begin{itemize}
+  \item \texttt{sim/malaxeur.py} : modèle, régulateur flou, PI, perceptron (environ 280 lignes).
+  \item \texttt{plc/FB\_RegulateurFlou.scl} : le même régulateur pour l'automate. Il n'a pas encore
+        été compilé dans TIA Portal.
+  \item La supervision est démontrée par un écran animé, pas encore par un projet WinCC.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Supervision : écran de démonstration}
+\centering
+\includegraphics[height=0.74\textheight]{supervision_alarme.png}
+
+\small
+Vidéo : \texttt{demo\_simulation.mp4} (40 s). Ici à 19 min, une minute après l'ajout de pâte
+froide : l'alarme de température basse est active et le régulateur ouvre la vanne.
+\end{frame}
+
+\begin{frame}{Limites et suite du travail}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Limites}
+\begin{itemize}
+  \item tout est simulé, sans mesure réelle ;
+  \item le modèle et la variabilité des lots sont des hypothèses ;
+  \item le capteur logiciel est entraîné sur des données synthétiques ;
+  \item la montée en température reste lente sur un lot sur deux.
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Suite}
+\begin{itemize}
+  \item identifier $K$, $\tau$ et $L$ sur un vrai malaxeur ;
+  \item accélérer la montée : phase de préchauffage, ou cinq ensembles flous au lieu de trois ;
+  \item compiler et tester le bloc SCL, par exemple avec PLCSIM ;
+  \item construire le projet WinCC ;
+  \item entraîner le réseau sur des lots réels.
+\end{itemize}
+\end{column}
+\end{columns}
+
+\bigskip
+\textbf{Conclusion.} Un régulateur flou à neuf règles tient la pâte à 27\degC{} sans jamais dépasser
+28\degC{} sur les 200 lots simulés, là où un PI réglé sur le lot nominal dépasse sur 14,5\,\% des lots.
+\end{frame}
+
+\end{document}
