@@ -1,0 +1,112 @@
+{
+  "reglage_flou": {
+    "a_e": [
+      6.0,
+      6.0
+    ],
+    "a_de": [
+      1.5,
+      2.2
+    ],
+    "g_u": 16.0,
+    "filtre_s": 15.0
+  },
+  "reglage_pi": {
+    "Kc": 13.333333333333334,
+    "Ti_s": 480.0
+  },
+  "nominal": {
+    "temps_reponse_min": 9.8,
+    "T_max": 27.050398102586655,
+    "erreur_statique": 0.11922992342509531,
+    "rejet_ajout_min": 3.35,
+    "rejet_ambiance_min": 0.0,
+    "ouverture_moyenne": 35.74297988473842,
+    "rendement_final": 17.38193487768858
+  },
+  "comparaison": {
+    "Lot nominal": {
+      "flou": {
+        "temps_reponse_min": 9.8,
+        "T_max": 27.050398102586655,
+        "erreur_statique": 0.11922992342509531,
+        "rejet_ajout_min": 3.35,
+        "rejet_ambiance_min": 0.0,
+        "ouverture_moyenne": 35.74297988473842,
+        "rendement_final": 17.38193487768858
+      },
+      "pi": {
+        "temps_reponse_min": 4.083333333333333,
+        "T_max": 27.44635358097852,
+        "erreur_statique": 0.23608136033691096,
+        "rejet_ajout_min": 1.9166666666666667,
+        "rejet_ambiance_min": 0.0,
+        "ouverture_moyenne": 38.37359372350595,
+        "rendement_final": 17.48634455392606
+      }
+    },
+    "Lot vif (K = 0,4 ; L = 90 s)": {
+      "flou": {
+        "temps_reponse_min": 13.5,
+        "T_max": 27.404691273188824,
+        "erreur_statique": 0.022549169637169797,
+        "rejet_ajout_min": 3.3833333333333333,
+        "rejet_ambiance_min": 0.0,
+        "ouverture_moyenne": 26.145577157063883,
+        "rendement_final": 17.393459810973166
+      },
+      "pi": {
+        "temps_reponse_min": 15.566666666666666,
+        "T_max": 30.522160317829695,
+        "erreur_statique": 0.3115526577653007,
+        "rejet_ajout_min": 10.65,
+        "rejet_ambiance_min": 2.9,
+        "ouverture_moyenne": 28.395171634359727,
+        "rendement_final": 17.523201709696902
+      }
+    },
+    "Lot lent (K = 0,2 ; τ = 11 min)": {
+      "flou": {
+        "temps_reponse_min": 12.316666666666666,
+        "T_max": 27.680288105489804,
+        "erreur_statique": 0.4867384401702708,
+        "rejet_ajout_min": 2.4,
+        "rejet_ambiance_min": 0.0,
+        "ouverture_moyenne": 55.98250520372722,
+        "rendement_final": 17.35693419949829
+      },
+      "pi": {
+        "temps_reponse_min": 9.033333333333333,
+        "T_max": 27.47355960202473,
+        "erreur_statique": 0.04432639210574152,
+        "rejet_ajout_min": 2.5,
+        "rejet_ambiance_min": 0.0,
+        "ouverture_moyenne": 59.43315853049388,
+        "rendement_final": 17.44820857036599
+      }
+    }
+  },
+  "monte_carlo": {
+    "flou": {
+      "depassement_28_pct": 0.0,
+      "T_max_pire": 27.858439854250914,
+      "T_max_median": 27.205899614099042,
+      "temps_reponse_median": 9.891666666666666,
+      "temps_reponse_sous_10_pct": 51.5
+    },
+    "pi": {
+      "depassement_28_pct": 14.499999999999998,
+      "T_max_pire": 30.335683912249436,
+      "T_max_median": 27.576985877601683,
+      "temps_reponse_median": 5.725,
+      "temps_reponse_sous_10_pct": 86.5
+    }
+  },
+  "capteur": {
+    "r2": 0.9876653323692272,
+    "rmse": 0.5448739819239707,
+    "duree_conseillee_min": 38.733333333333334,
+    "lots_apprentissage": 150,
+    "lots_test": 50
+  }
+}
