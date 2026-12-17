@@ -1,0 +1,109 @@
+// Régulateur flou de Mamdani pour la température de pâte du malaxeur
+// Cible : Siemens S7-1200, TIA Portal, langage SCL
+// Appel : dans un OB d'alarme cyclique de 5 s (OB30), même période que la simulation Python.
+// Même algorithme que sim/malaxeur.py (classe RegulateurFlou).
+// ATTENTION : ce bloc n'a pas été compilé ni testé dans TIA Portal.
+
+FUNCTION_BLOCK "FB_RegulateurFlou"
+{ S7_Optimized_Access := 'TRUE' }
+VAR_INPUT
+    Consigne   : Real := 27.0;    // °C
+    Mesure     : Real;            // °C, température de pâte (Pt100)
+    Auto       : Bool := TRUE;    // FALSE : la sortie suit U_Manuel
+    U_Manuel   : Real := 0.0;     // %
+END_VAR
+VAR_OUTPUT
+    U          : Real;            // %, ouverture de la vanne d'eau chaude
+    AlarmeHaute: Bool;            // température de pâte > 28 °C
+END_VAR
+VAR
+    // Réglage retenu en simulation
+    A_E_Neg    : Real := 6.0;     // °C, cassure "pâte trop chaude"
+    A_E_Pos    : Real := 6.0;     // °C, cassure "pâte trop froide"
+    A_DE_Neg   : Real := 1.5;     // °C/min, cassure "pâte qui chauffe"
+    A_DE_Pos   : Real := 2.2;     // °C/min, cassure "pâte qui refroidit"
+    G_U        : Real := 16.0;    // %/min, vitesse maximale de la vanne
+    Ts         : Real := 5.0;     // s, période d'appel
+    Filtre     : Real := 15.0;    // s, filtre de la dérivée
+    E_Prec     : Real;
+    DE         : Real;
+    Init       : Bool;
+END_VAR
+VAR_TEMP
+    E, Brut, Alpha, X, Mu, Num, Den, Sortie, W : Real;
+    MuE  : Array[0..2] of Real;   // N, Z, P
+    MuDE : Array[0..2] of Real;
+    Force: Array[0..2] of Real;   // F, M, O
+    i, j, s, k : Int;
+END_VAR
+VAR CONSTANT
+    // Table des règles : ligne = e (N, Z, P), colonne = Δe (N, Z, P)
+    // 0 = Fermer, 1 = Maintenir, 2 = Ouvrir
+    REGLES : Array[0..2, 0..2] of Int := [0, 0, 1,
+                                          0, 1, 2,
+                                          1, 2, 2];
+END_VAR
+
+BEGIN
+    // 1. Erreur et variation filtrée (°C/min)
+    #E := #Consigne - #Mesure;
+    IF NOT #Init THEN
+        #E_Prec := #E;
+        #DE := 0.0;
+        #Init := TRUE;
+    END_IF;
+    #Brut := (#E - #E_Prec) / #Ts * 60.0;
+    #Alpha := #Ts / (#Filtre + #Ts);
+    #DE := #DE + #Alpha * (#Brut - #DE);
+    #E_Prec := #E;
+
+    // 2. Fuzzification : N et P en trapèze, Z en triangle
+    #MuE[0] := LIMIT(MN := 0.0, IN := -#E / #A_E_Neg, MX := 1.0);
+    #MuE[2] := LIMIT(MN := 0.0, IN := #E / #A_E_Pos, MX := 1.0);
+    #MuE[1] := 1.0 - #MuE[0] - #MuE[2];
+    #MuDE[0] := LIMIT(MN := 0.0, IN := -#DE / #A_DE_Neg, MX := 1.0);
+    #MuDE[2] := LIMIT(MN := 0.0, IN := #DE / #A_DE_Pos, MX := 1.0);
+    #MuDE[1] := 1.0 - #MuDE[0] - #MuDE[2];
+
+    // 3. Inférence max-min
+    FOR #s := 0 TO 2 DO
+        #Force[#s] := 0.0;
+    END_FOR;
+    FOR #i := 0 TO 2 DO
+        FOR #j := 0 TO 2 DO
+            #W := MIN(IN1 := #MuE[#i], IN2 := #MuDE[#j]);
+            #s := #REGLES[#i, #j];
+            #Force[#s] := MAX(IN1 := #Force[#s], IN2 := #W);
+        END_FOR;
+    END_FOR;
+
+    // 4. Défuzzification par centre de gravité sur [-2, 2], pas de 0,1
+    //    Sorties : triangles de demi-largeur 1 centrés en -1 (F), 0 (M), +1 (O)
+    #Num := 0.0;
+    #Den := 0.0;
+    FOR #k := 0 TO 40 DO
+        #X := -2.0 + 0.1 * INT_TO_REAL(#k);
+        #Mu := 0.0;
+        FOR #s := 0 TO 2 DO
+            #W := LIMIT(MN := 0.0, IN := 1.0 - ABS(#X - (INT_TO_REAL(#s) - 1.0)), MX := 1.0);
+            #W := MIN(IN1 := #W, IN2 := #Force[#s]);
+            #Mu := MAX(IN1 := #Mu, IN2 := #W);
+        END_FOR;
+        #Num := #Num + #Mu * #X;
+        #Den := #Den + #Mu;
+    END_FOR;
+    IF #Den > 0.0 THEN
+        #Sortie := #Num / #Den;
+    ELSE
+        #Sortie := 0.0;
+    END_IF;
+
+    // 5. Intégration de la variation de commande, saturation 0 à 100 %
+    IF #Auto THEN
+        #U := LIMIT(MN := 0.0, IN := #U + #G_U * #Sortie * #Ts / 60.0, MX := 100.0);
+    ELSE
+        #U := LIMIT(MN := 0.0, IN := #U_Manuel, MX := 100.0);
+    END_IF;
+
+    #AlarmeHaute := #Mesure > 28.0;
+END_FUNCTION_BLOCK
